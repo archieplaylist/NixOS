@@ -5,11 +5,11 @@
 
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "opencode";
-  version = "2.4.3";
+  version = "2.4.5";
 
   src = pkgs.fetchurl {
     url = "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-${finalAttrs.version}.tgz";
-    hash = "sha256-4fvenAQbq1R4QhSdCSc/OHqkBi/aUfnBavfcM5q7Ab4=";
+    hash = "sha256-uCZ7Yg3Jb/Gwk8JaYBIm4xXDRrnrmlqwqL5YSayHHH4=";
   };
 
   sourceRoot = "package";

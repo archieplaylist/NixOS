@@ -26,9 +26,6 @@ _: {
       # LUKS2 layout: LUKS partition (GPT label nixos-root; LUKS container label nixos-root-luks,
       # set by setup.sh cryptsetup --label, is informational only) → mapper cryptroot → XFS (label nixos-root)
       (lib.mkIf config.mySystem.enableLuks {
-        # systemd initrd required for TPM2 auto-unlock (systemd-cryptenroll); harmless for passphrase-only
-        boot.initrd.systemd.enable = true;
-
         disko.devices.disk.nixos = {
           type = "disk";
           device = lib.mkDefault "/dev/sda"; # override per host if using `disko --mode disko`; setup.sh ignores this

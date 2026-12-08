@@ -82,7 +82,7 @@ _: {
           unstable.qbittorrent
         ]))
         (lib.mkIf osConfig.mySystem.appGroups.office.enable (with pkgs; [
-          libreoffice-fresh
+          libreoffice
           onlyoffice-desktopeditors
           unstable.zoom-us
         ]))

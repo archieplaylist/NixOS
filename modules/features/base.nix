@@ -22,7 +22,7 @@ in
     config = lib.mkMerge [
       {
         networking.hostName = config.mySystem.hostname;
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
 
         i18n.defaultLocale = "en_US.UTF-8";
         i18n.supportedLocales = [ "en_US.UTF-8/UTF-8" ];
@@ -41,10 +41,10 @@ in
           enable = true;
           nssmdns4 = true;
           nssmdns6 = true;
-          publish = {
-            enable = config.mySystem.enableDesktop;
-            addresses = true;
-            workstation = true;
+          settings.publish = {
+            "disable-publishing" = !config.mySystem.enableDesktop;
+            "publish-addresses" = config.mySystem.enableDesktop;
+            "publish-workstation" = config.mySystem.enableDesktop;
           };
         };
 
@@ -204,11 +204,11 @@ in
           rulesProvider = pkgs.ananicy-rules-cachyos; # cachyos rules = best perf without custom tuning
         };
 
-        services.journald.extraConfig = ''
-          SystemMaxUse=500M
-          SystemKeepFree=1G
-          MaxRetentionSec=14day
-        '';
+        services.journald.settings.Journal = {
+          SystemMaxUse = "500M";
+          SystemKeepFree = "1G";
+          MaxRetentionSec = "14day";
+        };
 
         zramSwap = {
           enable = true;

@@ -6,7 +6,7 @@ _: {
       home = {
         username = osConfig.mySystem.username;
         homeDirectory = "/home/${osConfig.mySystem.username}";
-        stateVersion = "26.05";
+        stateVersion = "26.11";
       };
 
       # all DEs share gnome-keyring now, one Login keyring, no relogin

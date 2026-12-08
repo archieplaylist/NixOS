@@ -1,6 +1,6 @@
 # NixOS Desktop Configuration
 
-This is the NixOS 26.05 flake I use across my machines. I organize it with the
+This is the NixOS 26.11 flake I use across my machines. I organize it with the
 [dendritic pattern](https://github.com/mightyiam/dendritic): every Nix file
 except the entry point is a top-level (flake-parts) module, auto-imported from
 `modules/`. It covers four hosts: `desktop`, `laptop`, `work`, and `vm` (VM

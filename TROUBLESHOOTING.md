@@ -722,7 +722,7 @@ journalctl -k | grep -i drm
 ```bash
 # Increment system.stateVersion gradually
 # In modules/features/base.nix, change:
-system.stateVersion = "26.05"; # to newer version
+system.stateVersion = "26.11"; # to newer version
 
 # Check for deprecated options
 nixos-rebuild build --show-trace
@@ -1043,5 +1043,5 @@ When debugging or reporting issues:
 ---
 
 **Last Updated:** 2026-09-18  
-**Configuration Version:** NixOS 26.05  
+**Configuration Version:** NixOS 26.11  
 **Maintained:** As part of the NixOS flake configuration
