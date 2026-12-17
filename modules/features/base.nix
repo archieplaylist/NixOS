@@ -30,6 +30,7 @@ in
 
         boot.kernelPackages = lib.mkDefault pkgs.linuxPackages;
         nixpkgs.config.allowUnfree = true;
+        nixpkgs.config.android_sdk.accept_license = true;
 
         # LocalSend (flatpak) needs TCP+UDP 53317 — desktop hosts only
         networking.firewall.enable = true;

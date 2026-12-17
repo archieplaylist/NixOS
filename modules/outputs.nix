@@ -30,6 +30,7 @@ let
             unstable = import inputs.nixpkgs-unstable {
               localSystem = { inherit system; };
               config.allowUnfree = true;
+              config.android_sdk.accept_license = true;
             };
           })
           (_final: prev: {
