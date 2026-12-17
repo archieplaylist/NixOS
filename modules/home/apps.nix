@@ -98,7 +98,7 @@ _: {
           remmina
           virt-viewer
           weasis
-          unstable.android-studio-full
+          unstable.android-studio
         ]))
         (lib.mkIf osConfig.mySystem.enableMoonlight (with pkgs; [
           moonlight-qt
