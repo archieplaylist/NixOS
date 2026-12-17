@@ -2,12 +2,12 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "gnome-shell-extension-simple-taskbar";
-  version = "7.4.2";
+  version = "8.0.0";
   src = fetchFromGitHub {
     owner = "Sultech";
     repo = "simple-taskbar";
     rev = finalAttrs.version;
-    hash = "sha256-DSH7paPKZKoGs6ZFz/ueokViBp3m5HwC2GpU0YOJxyM=";
+    hash = "sha256-Ky8Ect4zokyhkO5fO03G8u5xYpQkcxR7ngUCuDSYe4I=";
   };
   nativeBuildInputs = [ gettext glib gnome-shell unzip ];
   dontBuild = true;
