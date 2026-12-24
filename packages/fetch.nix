@@ -4,13 +4,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "fetch";
-  version = "2.3.0";
+  version = "3.0.0";
 
   src = fetchFromGitHub {
     owner = "areofyl";
     repo = "fetch";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-YEHvV07d02SzYO+lGT0Q+NkVoQNqxapBZfh44NOf/cw=";
+    hash = "sha256-C++blAWwUyGgNe32jXySATX4I/bbkFTXwuBNkWAgZUw=";
   };
 
   makeFlags = [ "PREFIX=${placeholder "out"}" ];

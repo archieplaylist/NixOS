@@ -2,21 +2,6 @@
 # SSH/Docker/Tailscale/VirtualBox (services), store maintenance (optimisation),
 # nix-ld, primary user. Sections merged, behavior unchanged.
 _:
-let
-  # services.pipewire.jack.enable exports pipewire-jack on LD_LIBRARY_PATH
-  # session-wide. appimage-run passes the environment into its bwrap sandbox,
-  # so AppImages load the host libjack and abort (DuckStation: "We have
-  # detected that LD_LIBRARY_PATH has been set..."). Drop it inside AppImages
-  # only; native JACK clients still get the pipewire override.
-  appimage-run =
-    pkgs:
-    pkgs.writeShellScriptBin "appimage-run" ''
-      unset LD_LIBRARY_PATH
-      exec ${pkgs.appimage-run.override {
-        extraPkgs = pkgs: [ pkgs.nghttp2 ];
-      }}/bin/appimage-run "$@"
-    '';
-in
 {
   config.nixos.modules.base = { config, lib, pkgs, homeModules, ... }: {
     config = lib.mkMerge [
@@ -57,9 +42,10 @@ in
           enable = true;
           binfmt = true;
           # extraPkgs nghttp2: bundled Ubuntu WebKitGTK AppImages (libsoup3)
-          # link it transitively, but appimage-run's FHS env's curl lacks the
-          # dep. Wrapper also clears LD_LIBRARY_PATH (see top of file).
-          package = appimage-run pkgs;
+          # link it transitively, but appimage-run's FHS env's curl lacks the dep.
+          package = pkgs.appimage-run.override {
+            extraPkgs = pkgs: [ pkgs.nghttp2 ];
+          };
         };
 
         hardware.enableRedistributableFirmware = lib.mkDefault true;
