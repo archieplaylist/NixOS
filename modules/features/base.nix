@@ -123,6 +123,10 @@ _:
             extraPackages = with pkgs; [ rootlesskit fuse-overlayfs ];
           };
         };
+        # rootless docker's user unit is globally enabled; scope it to the
+        # primary user so GDM/SDDM greeters don't fail trying to start it
+        systemd.user.services.docker.unitConfig.ConditionUser =
+          lib.mkIf config.mySystem.enableDocker config.mySystem.username;
 
         virtualisation.virtualbox = lib.mkIf config.mySystem.enableVirtualBox {
           host.enable = true;
