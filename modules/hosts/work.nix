@@ -9,7 +9,7 @@
     ];
 
     mySystem.hostname = "central8";
-    mySystem.desktop = "gnome";
+    mySystem.desktop = "plasma";
     mySystem.enableDesktop = true;
     mySystem.enableDocker = true;
     mySystem.enableTailscale = true; # off at boot while enableSunshine=true; toggled on demand via `stream`
