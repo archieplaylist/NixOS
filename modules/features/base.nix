@@ -1,12 +1,13 @@
 # Base slot: fundamentals for every host — locale/firewall/printing (basics),
 # SSH/Docker/Tailscale/VirtualBox (services), store maintenance (optimisation),
 # nix-ld, primary user. Sections merged, behavior unchanged.
-_: {
+_:
+{
   config.nixos.modules.base = { config, lib, pkgs, homeModules, ... }: {
     config = lib.mkMerge [
       {
         networking.hostName = config.mySystem.hostname;
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
 
         i18n.defaultLocale = "en_US.UTF-8";
         i18n.supportedLocales = [ "en_US.UTF-8/UTF-8" ];
@@ -14,6 +15,7 @@ _: {
 
         boot.kernelPackages = lib.mkDefault pkgs.linuxPackages;
         nixpkgs.config.allowUnfree = true;
+        nixpkgs.config.android_sdk.accept_license = true;
 
         # LocalSend (flatpak) needs TCP+UDP 53317 — desktop hosts only
         networking.firewall.enable = true;
@@ -25,10 +27,10 @@ _: {
           enable = true;
           nssmdns4 = true;
           nssmdns6 = true;
-          publish = {
-            enable = config.mySystem.enableDesktop;
-            addresses = true;
-            workstation = true;
+          settings.publish = {
+            "disable-publishing" = !config.mySystem.enableDesktop;
+            "publish-addresses" = config.mySystem.enableDesktop;
+            "publish-workstation" = config.mySystem.enableDesktop;
           };
         };
 
@@ -36,12 +38,14 @@ _: {
         services.printing.enable = lib.mkDefault true;
         services.system-config-printer.enable = lib.mkDefault true;
 
-        boot.binfmt.registrations.appimage = {
-          wrapInterpreterInShell = false;
-          interpreter = "${pkgs.appimage-run}";
-          recognitionType = "magic";
-          offset = 0;
-          magicOrExtension = ''\x7fELF....AI\x02'';
+        programs.appimage = {
+          enable = true;
+          binfmt = true;
+          # extraPkgs nghttp2: bundled Ubuntu WebKitGTK AppImages (libsoup3)
+          # link it transitively, but appimage-run's FHS env's curl lacks the dep.
+          package = pkgs.appimage-run.override {
+            extraPkgs = pkgs: [ pkgs.nghttp2 ];
+          };
         };
 
         hardware.enableRedistributableFirmware = lib.mkDefault true;
@@ -84,12 +88,17 @@ _: {
           autodetect = true;
         };
 
-        # openFirewall punches Sunshine TCP/UDP ports; capSysAdmin needed for KMS capture on Wayland
+        # Sunshine is reachable only through the Tailscale interface; capSysAdmin enables KMS capture on Wayland.
         services.sunshine = lib.mkIf config.mySystem.enableSunshine {
           enable = true;
           autoStart = true;
           capSysAdmin = true;
-          openFirewall = true;
+          openFirewall = false;
+        };
+
+        networking.firewall.interfaces.tailscale0 = lib.mkIf config.mySystem.enableSunshine {
+          allowedTCPPorts = map (offset: config.services.sunshine.settings.port + offset) [ (-5) 0 1 21 ];
+          allowedUDPPorts = map (offset: config.services.sunshine.settings.port + offset) [ 9 10 11 13 21 ];
         };
 
         # logind ACLs grant the active session instant uinput access —
@@ -104,14 +113,20 @@ _: {
         systemd.user.services.sunshine.wantedBy =
           lib.mkIf config.mySystem.enableSunshine (lib.mkForce [ ]);
 
+        # rootless only — rootful daemon disabled; DOCKER_HOST points at the
+        # per-user socket via /etc/profile (setSocketVariable)
         virtualisation.docker = lib.mkIf config.mySystem.enableDocker {
-          enable = true;
-          enableOnBoot = true;
+          enable = false;
           rootless = {
             enable = true;
             setSocketVariable = true;
+            extraPackages = with pkgs; [ rootlesskit fuse-overlayfs ];
           };
         };
+        # rootless docker's user unit is globally enabled; scope it to the
+        # primary user so GDM/SDDM greeters don't fail trying to start it
+        systemd.user.services.docker.unitConfig.ConditionUser =
+          lib.mkIf config.mySystem.enableDocker config.mySystem.username;
 
         virtualisation.virtualbox = lib.mkIf config.mySystem.enableVirtualBox {
           host.enable = true;
@@ -129,6 +144,15 @@ _: {
         virtualisation.spiceUSBRedirection.enable = config.mySystem.enableVirtManager;
         programs.virt-manager.enable = config.mySystem.enableVirtManager;
         programs.dconf.enable = lib.mkIf config.mySystem.enableVirtManager true;
+
+        # Wireshark via the NixOS module (not home.packages): setuid dumpcap
+        # wrapper + wireshark group so the primary user can capture without sudo.
+        # Group membership needs a relog to take effect.
+        programs.wireshark = lib.mkIf config.mySystem.enableWireshark {
+          enable = true;
+          dumpcap.enable = true;
+          package = pkgs.wireshark; # full Qt GUI (default would be wireshark-cli)
+        };
 
         environment.systemPackages = with pkgs; [
           curl
@@ -171,11 +195,11 @@ _: {
           rulesProvider = pkgs.ananicy-rules-cachyos; # cachyos rules = best perf without custom tuning
         };
 
-        services.journald.extraConfig = ''
-          SystemMaxUse=500M
-          SystemKeepFree=1G
-          MaxRetentionSec=14day
-        '';
+        services.journald.settings.Journal = {
+          SystemMaxUse = "500M";
+          SystemKeepFree = "1G";
+          MaxRetentionSec = "14day";
+        };
 
         zramSwap = {
           enable = true;
@@ -191,6 +215,9 @@ _: {
           "vm.watermark_boost_factor" = 0;
           "vm.watermark_scale_factor" = 125;
           "vm.vfs_cache_pressure" = 50; # 50 keeps inode cache, faster 2nd open
+          # rootless dockerd can't bind <1024 (nginx-proxy publishes :80)
+          "net.ipv4.ip_unprivileged_port_start" =
+            lib.mkIf config.mySystem.enableDocker 80;
         };
 
         systemd.tmpfiles.rules = [
@@ -238,13 +265,15 @@ _: {
           extraGroups =
             [ "wheel" "video" "audio" ]
             ++ lib.optionals config.mySystem.enableDesktop [ "networkmanager" ]
-            ++ lib.optionals config.mySystem.enableDocker [ "docker" ]
             ++ lib.optionals config.mySystem.enableVirtualBox [ "vboxusers" ]
             ++ lib.optionals config.mySystem.enableVirtManager [ "libvirtd" "kvm" ]
             ++ lib.optionals config.mySystem.appGroups.gaming.enable [ "gamemode" "input" ]
+            ++ lib.optionals config.mySystem.enableWireshark [ "wireshark" ]
             ++ lib.optionals config.mySystem.enableSunshine [ "uinput" ];
           openssh.authorizedKeys.keys = config.mySystem.sshAuthorizedKeys;
           hashedPasswordFile = "/etc/hashed-password";
+          # required for rootless docker (subordinate uid/gid range)
+          autoSubUidGidRange = config.mySystem.enableDocker;
         };
       }
 

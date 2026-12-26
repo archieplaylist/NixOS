@@ -1,4 +1,4 @@
-# vm — xfce guest (qemu/virtualbox), no gaming/dev
+# vm — plasma guest (qemu/virtualbox), no gaming/dev
 { config, ... }: {
   config.nixos.hosts.vm = {
     imports = [
@@ -10,7 +10,7 @@
 
     mySystem.hostname = "nixvms";
     mySystem.isVm = true;
-    mySystem.desktop = "xfce";
+    mySystem.desktop = "plasma";
     mySystem.enableDesktop = true;
     mySystem.enableSSH = true;
     mySystem.enableDocker = false;
@@ -26,7 +26,7 @@
     services.system-config-printer.enable = false;
 
     # 8GB vm disk can't hold 10 generations
-    boot.loader.systemd-boot.configurationLimit = 5;
+    boot.loader.limine.maxGenerations = 5;
 
     virtualisation.vmVariant = {
       virtualisation = {

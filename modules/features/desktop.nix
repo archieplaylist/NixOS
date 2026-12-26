@@ -11,18 +11,53 @@ _: {
           alsa.enable = true;
           alsa.support32Bit = true;
           pulse.enable = true;
-          jack.enable = true;
         };
 
         services = {
           blueman.enable = config.mySystem.desktop != "plasma";
           # ppd owns the CPU governor on desktop hosts; vm left to its host defaults
           power-profiles-daemon.enable = !config.mySystem.isVm;
+          # ayu theme system-wide: /run/current-system/sw/share/themes is on
+          # XDG_DATA_DIRS, so GTK, GNOME Shell, xfwm4 and the greeter find it
+          ayu-theme.enable = true;
           flatpak = {
             enable = true;
-            packages = config.mySystem.flatpakApps;
+            packages = config.mySystem.flatpakApps
+              ++ lib.optionals config.mySystem.appGroups.gaming.enable [
+              "org.freedesktop.Platform.VulkanLayer.gamescope//25.08"
+            ];
           };
         };
+
+        # Icon theme for every DE. System-wide so it lands in
+        # /run/current-system/sw/share/icons — nixpkgs patches flatpak to
+        # expose that dir (and the nix store paths it symlinks to) inside
+        # the sandbox, so flatpak apps get the same icons as native ones.
+        environment.systemPackages = [
+          pkgs.mactahoe-icons
+        ] ++ lib.optional (!config.mySystem.isVm) (pkgs.writeTextFile {
+          name = "rpi-imager-polkit-policy";
+          destination = "/share/polkit-1/actions/org.raspberrypi.rpi-imager.policy";
+          text = ''
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE policyconfig PUBLIC
+              "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+              "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+            <policyconfig>
+              <action id="org.raspberrypi.rpi-imager">
+                <description>Run Raspberry Pi Imager as root</description>
+                <message>Authentication is required to write to storage devices</message>
+                <defaults>
+                  <allow_any>no</allow_any>
+                  <allow_inactive>no</allow_inactive>
+                  <allow_active>auth_admin</allow_active>
+                </defaults>
+                <annotate key="org.freedesktop.policykit.exec.path">${pkgs.unstable.rpi-imager}/bin/rpi-imager</annotate>
+                <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+              </action>
+            </policyconfig>
+          '';
+        });
 
         hardware.bluetooth = {
           enable = true;
@@ -34,6 +69,30 @@ _: {
         # nautilus trash + mtp/smb + sidebar mounts outside GNOME need these
         services.gvfs.enable = true;
         services.udisks2.enable = true;
+      })
+
+      # Flatpak sandboxes don't see the host theme by default:
+      #  - xdg-config/gtk-3.0, xdg-config/gtk-4.0 → GTK settings (icon
+      #    theme, font) + the Ayu libadwaita CSS
+      #  - ~/.themes/Ayu-Dark → the theme itself (symlink into the nix
+      #    store; see home/desktops/gnome.nix)
+      (lib.mkIf (config.mySystem.enableDesktop && lib.elem config.mySystem.desktop [ "gnome" "xfce" ]) {
+        services.flatpak.overrides.settings.global = {
+          Context.filesystems = [
+            "xdg-config/gtk-3.0"
+            "xdg-config/gtk-4.0"
+            "~/.themes/Ayu-Dark"
+          ];
+          Environment = {
+            GTK_THEME = "Ayu-Dark";
+            # libadwaita apps ignore GTK_THEME
+            ADW_DEBUG_COLOR_SCHEME = "prefer-dark";
+          };
+        };
+      })
+
+      (lib.mkIf (config.mySystem.enableDesktop && config.mySystem.appGroups.gaming.enable) {
+        services.flatpak.overrides.settings."com.usebottles.bottles"."Session Bus Policy"."com.feralinteractive.GameMode" = "talk";
       })
 
       (lib.mkIf (config.mySystem.enableDesktop && config.mySystem.desktop == "gnome") {
@@ -93,8 +152,8 @@ _: {
             greeters.gtk = {
               enable = true;
               theme = {
-                name = "Orchis-Dark";
-                package = pkgs.unstable.orchis-theme;
+                name = "Ayu-Dark";
+                package = pkgs.ayu-theme;
               };
               iconTheme = {
                 # dark variant to match xfconf Net/IconThemeName in home/desktops/xfce.nix
@@ -124,6 +183,9 @@ _: {
         # socket for vivaldi/vscode/discord even if PAM races the session
         security.pam.services.lightdm.enableGnomeKeyring = true;
 
+        # Stock xfce4-panel again (eww bar removed 2026-10). xfce4-session
+        # spawns the panel as a session client; the layout stays user-owned
+        # xfconf state — don't fight it here.
         environment.systemPackages = with pkgs; [
           seahorse # GUI to verify/unlock the Login keyring after first boot
           mousepad

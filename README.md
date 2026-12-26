@@ -1,6 +1,6 @@
 # NixOS Desktop Configuration
 
-This is the NixOS 26.05 flake I use across my machines. I organize it with the
+This is the NixOS 26.11 flake I use across my machines. I organize it with the
 [dendritic pattern](https://github.com/mightyiam/dendritic): every Nix file
 except the entry point is a top-level (flake-parts) module, auto-imported from
 `modules/`. It covers four hosts: `desktop`, `laptop`, `work`, and `vm` (VM
@@ -43,7 +43,7 @@ No wiring in `flake.nix`.
 
 ## Application groups (`modules/home/apps.nix`)
 
-- **browsers**: firefox, vivaldi. **media**: vlc, mpv, yt-dlp, ffmpeg, qbittorrent. **office**: joplin, onlyoffice, libreoffice. **comms**: discord (unstable). **editor**: vscode (unstable). **dev**: git, lazygit, nodejs, gh, python3, gnumake, fd, ripgrep. **gaming**: heroic, mangohud, protonplus, bottles. **work** (opt-in): chromium, dbeaver-bin, remmina, filezilla. **ai** (off on `vm`): pi-coding-agent + `~/.pi/agent/` config.
+- **browsers**: firefox, vivaldi. **media**: vlc, mpv, yt-dlp, ffmpeg, qbittorrent. **office**: onlyoffice, libreoffice, zoom. **comms**: discord (flatpak, gated on comms in `mySystem.flatpakApps`). **editor**: vscode (unstable). **dev**: git, lazygit, nodejs, gh, python3, gnumake, fd, ripgrep. **gaming**: heroic, mangohud, protonplus, bottles (flatpak, gated on gaming in `mySystem.flatpakApps`). **work** (opt-in): chromium, dbeaver-bin, remmina, filezilla, virt-viewer, weasis. **ai** (off on `vm`): pi-coding-agent + `~/.pi/agent/` config, opencode, llama-cpp.
 - System side: `gaming.nix` (Steam + GameMode + gamescope + xone/xpadneo + low-latency PipeWire).
 
 ## Editor (VSCode)
@@ -65,23 +65,26 @@ I keep a few small helpers here for media downloads, audio conversion, and deskt
 
 ## Desktop environments
 
-GNOME (GDM/Wayland), XFCE (LightDM/X11), Plasma 6 (SDDM/Wayland). Per-host via `mySystem.desktop`; switch with `switch-de`. I keep the GNOME extension list in `mySystem.gnomeExtensions`, the single source of truth. GNOME and XFCE share MacTahoe-Dark GTK theming via home-manager GTK + xfconf; Plasma stays at its stock defaults, set in System Settings.
+GNOME (GDM/Wayland), XFCE (LightDM/X11), Plasma 6 (SDDM/Wayland). Per-host via `mySystem.desktop`; switch with `switch-de`. I keep the GNOME extension list in `mySystem.gnomeExtensions`, the single source of truth. GNOME and XFCE share `Ayu-Dark` GTK theming (installed system-wide from the main branch) and `MacTahoe` icons via home-manager GTK + xfconf. Plasma uses its default Breeze theme (with Kvantum installed for optional manual styling).
 
 ## Flatpak
 
-Declared via nix-flatpak (`desktop.nix` + `mySystem.flatpakApps`). Shared: LocalSend, GearLever, Flatseal (+ ExtensionManager per host, Insomnia on `work`).
+Declared via nix-flatpak (`desktop.nix` + `mySystem.flatpakApps`). Shared: LocalSend, GearLever, Flatseal (+ ExtensionManager per host, Insomnia on `work`, Discord on hosts with the `comms` group).
 
 ## First-time setup
 
 ```bash
 ./setup.sh --list-hosts        # no root needed: see installable hosts
 sudo ./setup.sh              # interactive (whiptail menu, plain fallback)
-sudo ./setup.sh --yes        # non-interactive
+sudo ./setup.sh --yes        # non-interactive; reuses labeled root + boot filesystems
+sudo ./setup.sh --yes --disk=/dev/nvme0n1 --force-wipe  # unattended fresh install
 sudo ./setup.sh --luks --tpm2
 sudo ./setup.sh --resume       # restore choices after Ctrl-C / disconnect
 ```
 
 Does: preflight → optional destructive partitioning (installer ISO only, type disk + `WIPE`) → user password hash to `/etc/hashed-password` (never in repo) → pick host → `nixos-install` (ISO) or `nixos-rebuild switch`. See `./setup.sh --help`.
+
+For a noninteractive fresh install, specify both `--disk=DEVICE` and `--force-wipe`; `--yes` alone never guesses a disk. Existing labeled filesystems can be reused without `--disk`.
 
 Filesystems are by label (`nixos-root` / `nixos-boot`); LUKS2 is `cryptroot` via disko. With `--luks`, `setup.sh` patches `mySystem.enableLuks` (+ disko device when non-`/dev/sda`) into the host file. Secure Boot needs one-time `sbctl create-keys && sbctl enroll-keys --microsoft` after first boot.
 
@@ -174,11 +177,11 @@ nh os switch -H <host>  # now (also updates home-manager)
 nh clean all            # GC (weekly timer does this automatically)
 ```
 
-`nix flake update` refreshes all inputs (`nixpkgs-unstable` provides `pkgs.unstable` for discord/vscode/pi). `nix develop` gives nixpkgs-fmt + deadnix + statix. Pre-push hook runs `fmt-check` + `check` (install with `make hooks`).
+`nix flake update` refreshes all inputs (`nixpkgs-unstable` provides `pkgs.unstable` for vscode/pi). `nix develop` gives nixpkgs-fmt + deadnix + statix + shellcheck. Pre-push hook runs `fmt-check` automatically (install with `make hooks`; run `make check` manually before push).
 
 ## Notes
 
-- Boot menu lists generations (systemd-boot, limit 10); `nh os rollback` reverts the last switch.
+- Boot menu lists generations (Limine, limit 10 — 5 on `vm`; Lanzaboote when `enableSecureBoot = true`); `nh os rollback` reverts the last switch.
 - `nixpkgs-unstable` + stable both in `flake.lock`; most packages are stable, only fresher apps use `pkgs.unstable`.
 - SSH is key-only by default; `mySystem.sshAuthorizedKeys` provides access, `mySystem.sshPasswordAuth = true` re-enables password login (e.g. `work` template: paste pubkey, set `enableSSH = true`, `make check && nh os switch -H work`).
 - `programs.nix-ld` ships a minimal lib set; when an unpatched binary misses a lib: `nix run github:nix-community/nix-index-database -- lib/<name>.so`, then add it to `modules/features/base.nix` (nix-ld section).

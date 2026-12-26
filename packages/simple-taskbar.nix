@@ -1,19 +1,18 @@
 { stdenvNoCC, fetchFromGitHub, gettext, glib, gnome-shell, unzip }:
 
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "gnome-shell-extension-simple-taskbar";
-  version = "66";
+  version = "8.0.2";
   src = fetchFromGitHub {
     owner = "Sultech";
     repo = "simple-taskbar";
-    rev = "66";
-    hash = "sha256-Rj7zI3xug6tzK+uB/RbsRTPmpkj5t44zJh+jxGw0HBM=";
+    rev = finalAttrs.version;
+    hash = "sha256-ZyfuenFpC0ovUC4E7TeMHeMuOuESbiVjCFmxl9Gtlc8=";
   };
   nativeBuildInputs = [ gettext glib gnome-shell unzip ];
   dontBuild = true;
   installPhase = ''
     runHook preInstall
-    glib-compile-schemas --strict schemas
     gnome-extensions pack --force \
       --extra-source=COPYING \
       --extra-source=ASSET-CREDITS.md \
@@ -24,6 +23,8 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/share/gnome-shell/extensions/simple-taskbar@sultech"
     unzip -q "$TMPDIR/simple-taskbar@sultech.shell-extension.zip" \
       -d "$out/share/gnome-shell/extensions/simple-taskbar@sultech"
+    glib-compile-schemas --strict \
+      "$out/share/gnome-shell/extensions/simple-taskbar@sultech/schemas"
     runHook postInstall
   '';
-}
+})

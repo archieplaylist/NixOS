@@ -3,10 +3,14 @@
 # System side (PAM unlock) is in features/desktop.nix; this user daemon
 # guarantees the secrets + ssh socket even if PAM races the session,
 # same pattern as plasma.nix.
+#
+# Bar = stock xfce4-panel (eww/gross removed 2026-10). Panel layout is
+# user-owned xfconf state — nothing declared here touches it.
 _: {
-  config.home.modules.primary = { lib, pkgs, osConfig, ... }: lib.mkIf (osConfig.mySystem.desktop == "xfce") {
+  config.home.modules.primary = { lib, pkgs, osConfig, ... }: lib.mkIf (osConfig.mySystem.enableDesktop && osConfig.mySystem.desktop == "xfce") {
     home.packages = with pkgs; [
       libsecret # secret-tool for debugging the Login keyring
+      brightnessctl # laptop backlight
     ];
 
     services.gnome-keyring = {
@@ -15,12 +19,12 @@ _: {
     };
     home.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/keyring/ssh";
 
-    # Mirror the shared Orchis-Dark GTK theming (theming.nix + gnome.nix write
-    # gtk.ini, but Xfce reads the xsettings channel) so Thunar/mousepad
-    # match GNOME. programs.xfconf is already on via the NixOS xfce module.
+    # Mirror the Ayu-Dark GTK theming (gnome.nix sets gtk.theme) so
+    # Thunar/mousepad/panel match. The theme ships gtk-2/3/4 + xfwm4
+    # assets and is installed system-wide (features/desktop.nix).
     xfconf.settings = {
       xsettings = {
-        "Net/ThemeName" = "Orchis-Dark-Compact";
+        "Net/ThemeName" = "Ayu-Dark";
         "Net/IconThemeName" = "MacTahoe-dark";
         "Gtk/FontName" = "Noto Sans 10";
         "Gtk/MonospaceFontName" = "JetBrainsMono Nerd Font 11";
@@ -28,10 +32,11 @@ _: {
         "Gtk/CursorThemeSize" = 20;
       };
       xfwm4 = {
-        "general/theme" = "Orchis-Dark-Compact";
+        "general/theme" = "Ayu-Dark";
       };
       xfce4-keyboard-shortcuts = {
         "commands/custom/override" = true;
+        # pop the whiskermenu off the panel (was gross searchapps)
         "commands/custom/Super_L" = "xfce4-popup-whiskermenu";
         "commands/custom/<Super>Return" = "exo-open --launch TerminalEmulator";
         "commands/custom/<Super>space" = "catfish";

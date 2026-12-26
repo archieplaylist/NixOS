@@ -67,6 +67,11 @@ _: {
         default = false;
         description = "Enable KVM/libvirt + virt-manager (SPICE clipboard, macvtap bridge per VM).";
       };
+      enableWireshark = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Enable Wireshark with dumpcap setuid wrapper + wireshark group.";
+      };
       isVm = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -77,9 +82,9 @@ _: {
           options =
             let
               groups = {
-                browsers = "Web browsers (firefox, chromium, vivaldi).";
+                browsers = "Web browsers (firefox, vivaldi).";
                 media = "Media players and tooling (vlc, mpv, yt-dlp, ffmpeg).";
-                office = "Office and productivity (joplin, onlyoffice, libreoffice, zoom).";
+                office = "Office and productivity (onlyoffice, libreoffice, zoom).";
                 comms = "Communication apps (discord).";
                 editor = "Code editors (vscode).";
                 gaming = "Gaming applications (Steam, MangoHud, gamescope, Heroic).";
@@ -160,14 +165,21 @@ _: {
     };
 
     config = {
-      mySystem.flatpakApps = [
-        "org.localsend.localsend_app"
-        "it.mijorus.gearlever"
-        "com.github.tchx84.Flatseal"
-      ];
+      mySystem.flatpakApps =
+        [
+          "org.localsend.localsend_app"
+          "it.mijorus.gearlever"
+          "com.github.tchx84.Flatseal"
+        ]
+        ++ lib.optional (config.mySystem.appGroups.gaming.enable or false)
+          # flatpak build instead of nixpkgs wrapper (see home/apps.nix)
+          "com.usebottles.bottles"
+        ++ lib.optional (config.mySystem.appGroups.comms.enable or false)
+          "com.discordapp.Discord";
 
       mySystem.gnomeExtensions = lib.mkIf (config.mySystem.desktop == "gnome") [
         { uuid = "appindicatorsupport@rgcjonas.gmail.com"; package = "appindicator"; }
+        { uuid = "blur-my-shell@aunetx"; package = "blur-my-shell"; }
         { uuid = "caffeine@patapon.info"; package = "caffeine"; }
         { uuid = "clipboard-indicator@tudmotu.com"; package = "clipboard-indicator"; }
         { uuid = "CoverflowAltTab@palatis.blogspot.com"; package = "coverflow-alt-tab"; }

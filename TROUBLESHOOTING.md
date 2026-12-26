@@ -156,7 +156,7 @@ cryptsetup open /dev/disk/by-label/nixos-root cryptroot
 # Check current boot mode
 [ -d /sys/firmware/efi ] && echo "UEFI" || echo "BIOS"
 
-# This config assumes UEFI boot (boot.loader.systemd-boot.enable)
+# This config assumes UEFI boot (Limine by default, Lanzaboote with Secure Boot)
 # Ensure system is booted in UEFI mode
 
 # For BIOS systems, you would need GRUB (not currently in this config)
@@ -252,7 +252,7 @@ ls -la ~/.config/
 # Some apps store DE-specific configs
 
 # Restore if needed
-~/.local/bin/switch-de restore backups/gnome/gnome-*.dconf
+~/.local/bin/backup-de restore backups/gnome/gnome-*.dconf
 ```
 
 ### Plasma: SDDM won't start
@@ -491,6 +491,16 @@ gamemoded -r
 powerprofilesctl set performance
 ```
 
+For games launched through Flatpak Bottles, first activate the updated gaming host so
+the Bottles GameMode permission and Gamescope runtime extension are installed.
+Then open the game's three-dot menu in Bottles and choose **Change Launch Options**:
+
+- Enable the per-program **Gamescope** option.
+- Under **Custom Arguments > Command Arguments**, enable **Pass these arguments at launch** and enter `gamemoderun %command%`.
+
+This applies GameMode and Gamescope to that game's launch, not to the Bottles
+window. The Steam-specific environment variables in `gaming.nix` do not apply.
+
 ### Audio latency or crackling
 
 **Cause:** PipeWire configuration or buffer size  
@@ -712,7 +722,7 @@ journalctl -k | grep -i drm
 ```bash
 # Increment system.stateVersion gradually
 # In modules/features/base.nix, change:
-system.stateVersion = "26.05"; # to newer version
+system.stateVersion = "26.11"; # to newer version
 
 # Check for deprecated options
 nixos-rebuild build --show-trace
@@ -1033,5 +1043,5 @@ When debugging or reporting issues:
 ---
 
 **Last Updated:** 2026-09-18  
-**Configuration Version:** NixOS 26.05  
+**Configuration Version:** NixOS 26.11  
 **Maintained:** As part of the NixOS flake configuration

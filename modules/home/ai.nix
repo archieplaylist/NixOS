@@ -137,7 +137,7 @@
             "   ## Not doing - what you are deliberately leaving alone",
             "   ## Verification - the exact command that proves it works",
             "   ## Risks - what could break, and the blast radius",
-            "5. Stop and wait. Say `approved` to unlock edits (paths named in PLAN.md become the locked scope), `approved <path>` to set the scope explicitly, `done` to abandon.",
+            "5. Stop and wait. Say `approved` to unlock edits (paths named in PLAN.md become the locked scope), `approved <path>` to set the scope explicitly, `approved all` to release the scope, `done` to abandon.",
           ].join("\n");
 
           const ASK_CONTEXT = [
@@ -181,20 +181,32 @@
           }
 
           function segmentIsReadOnly(seg: string): boolean {
-            // find -delete/-exec/-fprint and any --output write files.
-            if (/-delete|-exec|-fprint|-fls|--output/.test(seg)) return false;
+            // find -delete/-exec/-ok/-okdir/-fprint/-fls and any --output write or execute.
+            if (/-delete|-exec|-ok\b|-okdir\b|-fprint|-fls|--output/.test(seg)) return false;
             const parts = seg.split(/\s+/).filter(Boolean);
             if (parts.length === 0) return false;
             const bin = parts[0].replace(/^.*\//, "");
             if (READ_ONLY_CMDS.indexOf(bin) === -1) return false;
             if (bin === "sort" && parts.some((a) => a === "-o")) return false;
             if (bin === "git") {
-              const sub = firstSubcommand(parts);
-              if (sub === undefined) return false;
+              let subIdx = -1;
+              for (let i = 1; i < parts.length; i++) {
+                const a = parts[i];
+                if (a === "-C") { i++; continue; }
+                if (
+                  a === "-c" || (a.startsWith("-c") && a.length > 2) ||
+                  a === "--config-env" || a.startsWith("--config-env=") ||
+                  a === "--exec-path" || a.startsWith("--exec-path=")
+                ) return false;
+                if (a[0] !== "-") { subIdx = i; break; }
+              }
+              if (subIdx === -1) return false;
+              if (parts.some((a) => /^(--upload-pack|--receive-pack|--open-files-in-pager|--ext-diff)(=|$)/.test(a))) return false;
+              const sub = parts[subIdx];
               if (GIT_READ.indexOf(sub) !== -1) return true;
               if (GIT_LIST_ONLY.indexOf(sub) === -1) return false;
               // `git stash list` is the one positional that stays read-only.
-              const rest = parts.slice(parts.indexOf(sub) + 1).filter((a) => a[0] !== "-");
+              const rest = parts.slice(subIdx + 1).filter((a) => a[0] !== "-");
               return rest.length === 0 || (sub === "stash" && rest[0] === "list");
             }
             if (bin === "nix") {
@@ -205,11 +217,11 @@
             return true;
           }
 
-          // Redirection, subshells and pipelines are rejected or split, never trusted.
+          // Redirection, subshells, backgrounding and pipelines are rejected or split, never trusted.
           function bashIsReadOnly(command: string): boolean {
             const cmd = String(command ?? "");
             if (cmd.trim() === "") return false;
-            if (/[><`]/.test(cmd) || cmd.includes("$(") || /\btee\b/.test(cmd)) return false;
+            if (/[><`]/.test(cmd) || cmd.includes("$(") || /(^|[^&])&([^&]|$)/.test(cmd) || /\btee\b/.test(cmd)) return false;
             const segments = cmd.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
             if (segments.length === 0) return false;
             return segments.every(segmentIsReadOnly);
@@ -234,11 +246,11 @@
             return out;
           }
 
-          function inScope(target: string, scope: string[]): boolean {
-            const t = target.replace(/^\.\//, "");
+          function inScope(target: string, scope: string[], cwd: string): boolean {
+            const targetPath = path.resolve(cwd, target);
             return scope.some((entry) => {
-              const s = entry.replace(/^\.\//, "").replace(/\/+$/, "");
-              return t === s || t.startsWith(s + "/") || s.startsWith(t + "/");
+              const relative = path.relative(path.resolve(cwd, entry), targetPath);
+              return relative === "" || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
             });
           }
 
@@ -275,6 +287,7 @@
               let mode: Mode = "off";
               let savedTools: string[] = [];
               let scope: string[] | null = null;
+              let scopeCwd = process.cwd();
               let grants: Record<string, number> = {};
 
               const setStatus = (ctx: any) => {
@@ -301,7 +314,6 @@
                   } catch { /* runtime not bound yet */ }
                   savedTools = [];
                 } else {
-                  scope = null;
                   grants = {};
                   // Snapshot only when leaving off. Switching ask <-> plan must not
                   // re-snapshot the already-filtered list, or nothing can be restored.
@@ -323,18 +335,20 @@
               };
 
               const approve = (ctx: any, arg: string) => {
-                const found = arg ? [] : extractScope(readPlan(ctx.cwd));
-                scope = arg ? arg.split(/\s+/) : found.length > 0 ? found : null;
+                scopeCwd = ctx.cwd;
+                const all = arg.toLowerCase() === "all";
+                const found = arg && !all ? [] : extractScope(readPlan(ctx.cwd));
+                scope = all ? null : arg ? arg.split(/\s+/) : found.length > 0 ? found : null;
                 setMode("off");
                 setStatus(ctx);
                 ctx.ui.notify(scope
                   ? "Edits approved" + (arg ? " for: " + scope.join(", ") : ", scope locked to " + scope.length + " path(s) in PLAN.md")
-                  : ", unscoped (no paths found in PLAN.md)", "info");
+                  : all ? "All edits approved; scope released." : "Unscoped approval (no paths found in PLAN.md).", "info");
               };
 
               pi.registerCommand("plan", {
                 description: "Plan mode: read-only until `approved` (/plan <goal> seeds PLAN.md)",
-                getArgumentCompletions: () => [{ value: "approved" }, { value: "done" }],
+                getArgumentCompletions: () => [{ value: "approved" }, { value: "approved all" }, { value: "done" }],
                 handler: async (args: string, ctx: any) => {
                   const arg = (args ?? "").trim();
                   const lower = arg.toLowerCase();
@@ -429,6 +443,7 @@
 
               if (typeof pi.on === "function") {
                 pi.on("session_start", async (_event: any, ctx: any) => {
+                  if (typeof ctx?.cwd === "string") scopeCwd = ctx.cwd;
                   const wantPlan = pi.getFlag && pi.getFlag("plan") === true;
                   const wantAsk = pi.getFlag && pi.getFlag("ask") === true;
                   if (wantPlan) {
@@ -482,16 +497,19 @@
                   }
                   // Mode is off. If an approved plan named a scope, leaving it needs a
                   // new approval rather than a silent expansion of the change.
-                  if (scope && tool === "bash")
-                    return { block: true, reason: "Plan scope lock is active (bash is unscoped). Say `approved` to release it." };
                   if (scope) {
-                    const target = typeof event.input?.path === "string" ? event.input.path : null;
-                    if (target !== null && !inScope(target, scope)) {
-                      scope = null;
-                      return {
-                        block: true,
-                        reason: "`" + target + "` is outside the approved plan scope. Scope lock released. Say `approved " + target + "` to re-lock to it, or `approved` to allow all edits.",
-                      };
+                    if (tool === "bash")
+                      return { block: true, reason: "Plan scope lock is active (bash is unscoped). Use an in-scope file tool, or say `approved all` to release the scope." };
+                    if (WRITE_TOOLS.indexOf(tool) !== -1) {
+                      const target = typeof event.input?.path === "string" ? event.input.path : null;
+                      if (target === null || !inScope(target, scope, scopeCwd)) {
+                        return {
+                          block: true,
+                          reason: target === null
+                            ? "Plan scope lock is active; this write tool has no path to check. Use an in-scope file tool, or say `approved all` to release the scope."
+                            : "`" + target + "` is outside the approved plan scope. Scope remains locked. Say `approved " + target + "` to approve that path, or `approved all` to release the scope.",
+                        };
+                      }
                     }
                   }
                   return undefined;

@@ -28,11 +28,12 @@ _: {
   config.nixos.modules.uefi = { config, lib, ... }: {
     boot.loader.efi.canTouchEfiVariables = true;
     boot.loader.efi.efiSysMountPoint = "/boot";
-    boot.loader.timeout = 1;
+    boot.loader.timeout = 5;
 
-    # systemd-boot unless Secure Boot is enabled (lanzaboote replaces it)
-    boot.loader.systemd-boot.enable = !config.mySystem.enableSecureBoot;
-    boot.loader.systemd-boot.configurationLimit = lib.mkDefault 10;
+    # Limine unless Secure Boot is enabled (Lanzaboote replaces it).
+    boot.loader.limine.enable = !config.mySystem.enableSecureBoot;
+    boot.loader.limine.maxGenerations = lib.mkDefault 10;
+    boot.loader.systemd-boot.enable = false;
 
     boot.lanzaboote.enable = config.mySystem.enableSecureBoot;
     boot.lanzaboote.pkiBundle = "/var/lib/sbctl";
