@@ -18,7 +18,6 @@ let
         _module.args.homeModules = {
           imports = [
             config.home.modules.primary
-            inputs.plasma-theme.homeManagerModules.default
           ];
         };
       }
