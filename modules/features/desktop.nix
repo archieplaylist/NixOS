@@ -5,6 +5,8 @@ _: {
     config = lib.mkMerge [
       (lib.mkIf config.mySystem.enableDesktop {
         security.rtkit.enable = true;
+        # NixOS 26.11 defaults enablePkexecWrapper to false; rpi-imager's desktop entry invokes /run/wrappers/bin/pkexec
+        security.polkit.enablePkexecWrapper = !config.mySystem.isVm;
         services.pipewire = {
           enable = true;
           audio.enable = true;
@@ -214,6 +216,9 @@ _: {
 
         # shared Login keyring unlocks at SDDM login, same as the other DEs
         security.pam.services.sddm.enableGnomeKeyring = true;
+
+        # NixOS module registers kpmcore's system D-Bus service + polkit actions (home.packages alone leaves Devices empty)
+        programs.partition-manager.enable = true;
 
         environment.systemPackages = with pkgs.kdePackages; [
           plasma-browser-integration
