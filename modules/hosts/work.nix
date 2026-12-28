@@ -14,7 +14,6 @@
     mySystem.enableDocker = true;
     mySystem.enableTailscale = true; # off at boot while enableSunshine=true; toggled on demand via `stream`
     mySystem.enableVirtualBox = true;
-    mySystem.enableVmCurator = true;
     mySystem.enableWireshark = true;
     mySystem.enableSmartd = true;
     mySystem.enableSunshine = true;

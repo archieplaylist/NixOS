@@ -130,6 +130,7 @@ _:
 
         virtualisation.virtualbox = lib.mkIf config.mySystem.enableVirtualBox {
           host.enable = true;
+          host.enableExtensionPack = true;
         };
 
         virtualisation.libvirtd = lib.mkIf config.mySystem.enableVirtManager {
@@ -141,8 +142,7 @@ _:
           };
         };
 
-        virtualisation.spiceUSBRedirection.enable =
-          config.mySystem.enableVirtManager || config.mySystem.enableVmCurator;
+        virtualisation.spiceUSBRedirection.enable = config.mySystem.enableVirtManager;
         programs.virt-manager.enable = config.mySystem.enableVirtManager;
         programs.dconf.enable = lib.mkIf config.mySystem.enableVirtManager true;
 
@@ -161,13 +161,7 @@ _:
           ripgrep
           unzip
           jq # tailscale-qs GNOME extension shells out to jq
-        ] ++ lib.optionals (config.mySystem.enableVirtManager || config.mySystem.enableVmCurator) [ spice-gtk ]
-        ++ lib.optionals config.mySystem.enableVmCurator [
-          vm-curator
-          qemu_kvm
-          swtpm
-          passt
-        ];
+        ] ++ lib.optionals config.mySystem.enableVirtManager [ spice-gtk ];
       }
 
       {
@@ -273,8 +267,7 @@ _:
             [ "wheel" "video" "audio" ]
             ++ lib.optionals config.mySystem.enableDesktop [ "networkmanager" ]
             ++ lib.optionals config.mySystem.enableVirtualBox [ "vboxusers" ]
-            ++ lib.optionals config.mySystem.enableVirtManager [ "libvirtd" ]
-            ++ lib.optionals (config.mySystem.enableVirtManager || config.mySystem.enableVmCurator) [ "kvm" ]
+            ++ lib.optionals config.mySystem.enableVirtManager [ "libvirtd" "kvm" ]
             ++ lib.optionals config.mySystem.appGroups.gaming.enable [ "gamemode" "input" ]
             ++ lib.optionals config.mySystem.enableWireshark [ "wireshark" ]
             ++ lib.optionals config.mySystem.enableSunshine [ "uinput" ];

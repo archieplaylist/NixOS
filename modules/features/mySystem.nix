@@ -67,11 +67,6 @@ _: {
         default = false;
         description = "Enable KVM/libvirt + virt-manager (SPICE clipboard, macvtap bridge per VM).";
       };
-      enableVmCurator = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Enable vm-curator + QEMU/KVM (direct QEMU without libvirt, swtpm, passt, SPICE).";
-      };
       enableWireshark = lib.mkOption {
         type = lib.types.bool;
         default = false;
